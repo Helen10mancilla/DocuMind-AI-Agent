@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocuMind AI - Agente Resumidor & Solucionador de Conflictos</title>
+
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- PDF.js Library for Client-side PDF Reading -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">
+          <i class="fa-solid fa-brain-circuit"></i>
+        </div>
+        <div class="brand-text">
+          <h1>DocuMind <span>AI Agent</span></h1>
+          <p>Resumidor, Análisis de Riesgos & Resolutor de Conflictos</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="apiKeyBtn" class="btn btn-outline" title="Configurar API Key de Gemini (Opcional)">
+          <i class="fa-solid fa-key"></i> <span>API Key</span>
+        </button>
+        <div class="status-badge" id="agentStatus">
+          <span class="status-dot"></span> <span id="statusText">Agente Listo</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="main-workspace">
+      <!-- Left Panel: PDF Upload, Preview & Metrics -->
+      <section class="panel left-panel">
+        <div class="panel-header">
+          <h2><i class="fa-solid fa-file-pdf"></i> Documento PDF</h2>
+          <span class="badge" id="fileStatusBadge">Ningún archivo cargado</span>
+        </div>
+
+        <!-- Drop Zone -->
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-icon">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <h3>Arrastra tu PDF aquí</h3>
+          <p>Contratos, acuerdos, correos, reglamentos, facturas o cualquier documento (Máx 50MB)</p>
+          <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+        </div>
+
+        <!-- Sample PDFs Section -->
+        <div class="sample-section">
+          <span><i class="fa-solid fa-folder-open"></i> O prueba con un ejemplo:</span>
+          <div class="sample-buttons">
+            <button class="sample-btn" data-sample="conflict">
+              <i class="fa-solid fa-file-contract" style="color: #f43f5e;"></i> Contrato Arriendo (Conflicto)
+            </button>
+            <button class="sample-btn" data-sample="tech">
+              <i class="fa-solid fa-robot"></i> Reporte IA
+            </button>
+            <button class="sample-btn" data-sample="finance">
+              <i class="fa-solid fa-chart-line"></i> Informe Financiero
+            </button>
+          </div>
+        </div>
+
+        <!-- File Info & Metrics (Hidden initially) -->
+        <div class="file-metrics-card hidden" id="metricsCard">
+          <div class="file-meta">
+            <i class="fa-solid fa-file-lines file-icon"></i>
+            <div class="meta-details">
+              <h4 id="fileName">documento.pdf</h4>
+              <span id="fileSize">0 KB</span>
+            </div>
+            <button id="removeFileBtn" class="icon-btn-danger" title="Cambiar documento">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-item">
+              <i class="fa-solid fa-layer-group"></i>
+              <div>
+                <span class="metric-val" id="metricPages">0</span>
+                <span class="metric-lbl">Páginas</span>
+              </div>
+            </div>
+            <div class="metric-item">
+              <i class="fa-solid fa-font"></i>
+              <div>
+                <span class="metric-val" id="metricWords">0</span>
+                <span class="metric-lbl">Palabras</span>
+              </div>
+            </div>
+            <div class="metric-item">
+              <i class="fa-solid fa-clock"></i>
+              <div>
+                <span class="metric-val" id="metricTime">0 min</span>
+                <span class="metric-lbl">Lectura estimada</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PDF Text Viewer / Extracted Content Preview -->
+        <div class="document-preview-container" id="previewContainer">
+          <div class="preview-header">
+            <div class="preview-title-bar">
+              <h3><i class="fa-solid fa-book-open"></i> Texto del Documento</h3>
+              <div class="preview-search-box">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="previewSearchInput" placeholder="Buscar palabra en el PDF..." autocomplete="off">
+              </div>
+            </div>
+
+            <div class="page-controls">
+              <div class="font-size-controls">
+                <button id="fontDecreaseBtn" class="btn-sm" title="Reducir letra"><i class="fa-solid fa-minus"></i></button>
+                <button id="fontIncreaseBtn" class="btn-sm" title="Aumentar letra"><i class="fa-solid fa-plus"></i></button>
+              </div>
+              <button id="prevPageBtn" class="btn-sm"><i class="fa-solid fa-chevron-left"></i></button>
+              <span id="pageIndicator">Pág 0 / 0</span>
+              <button id="nextPageBtn" class="btn-sm"><i class="fa-solid fa-chevron-right"></i></button>
+              <button id="toggleExpandPreviewBtn" class="btn-sm btn-highlight" title="Maximizar / Restaurar Vista Previa">
+                <i class="fa-solid fa-expand" id="expandIcon"></i> <span id="expandText">Maximizar</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="text-preview-box" id="textPreview">
+            <div class="empty-state">
+              <i class="fa-solid fa-file-circle-plus"></i>
+              <p>Sube un archivo PDF o selecciona un ejemplo para comenzar el análisis.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: AI Agent Workspace (Summary, Conflict Resolver, Chat, Agenda) -->
+      <section class="panel right-panel">
+        <!-- Navigation Tabs -->
+        <div class="tab-navigation">
+          <button class="tab-btn active" data-tab="tabSummary">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Resumen
+          </button>
+          <button class="tab-btn" data-tab="tabConflict">
+            <i class="fa-solid fa-scale-balanced" style="color: #f43f5e;"></i> Resolutor de Conflictos
+          </button>
+          <button class="tab-btn" data-tab="tabChat">
+            <i class="fa-solid fa-comments"></i> Chat IA
+          </button>
+          <button class="tab-btn" data-tab="tabTasks">
+            <i class="fa-solid fa-calendar-check"></i> Agenda & Tareas
+          </button>
+        </div>
+
+        <!-- TAB 1: SUMMARY GENERATOR -->
+        <div class="tab-content active" id="tabSummary">
+          <!-- Configuration Bar -->
+          <div class="config-bar">
+            <div class="config-group">
+              <label><i class="fa-solid fa-sliders"></i> Tipo de Resumen:</label>
+              <select id="summaryStyleSelect" class="form-select">
+                <option value="executive">📊 Resumen Ejecutivo</option>
+                <option value="bullets">📌 Puntos Clave & Acciones</option>
+                <option value="tldr">⚡ TL;DR (Ultra Sintético)</option>
+                <option value="eli5">💡 Explicación Simplificada (ELI5)</option>
+              </select>
+            </div>
+
+            <div class="config-group">
+              <label><i class="fa-solid fa-ruler"></i> Longitud:</label>
+              <select id="summaryLengthSelect" class="form-select">
+                <option value="brief">Corto (Breve)</option>
+                <option value="medium" selected>Mediano (Balanceado)</option>
+                <option value="detailed">Detallado (Completo)</option>
+              </select>
+            </div>
+
+            <button id="generateSummaryBtn" class="btn btn-primary btn-glow" disabled>
+              <i class="fa-solid fa-sparkles"></i> Generar Resumen
+            </button>
+          </div>
+
+          <!-- Summary Output Container -->
+          <div class="output-card" id="summaryOutputCard">
+            <div class="output-header">
+              <div class="title-with-badge">
+                <h3><i class="fa-solid fa-file-contract"></i> Resumen Generado por el Agente</h3>
+                <span id="summaryTag" class="summary-type-tag">Ejecutivo</span>
+              </div>
+
+              <div class="export-actions">
+                <div class="font-size-controls">
+                  <button id="summaryFontDecreaseBtn" class="btn-sm" title="Reducir letra del resumen"><i class="fa-solid fa-minus"></i></button>
+                  <button id="summaryFontIncreaseBtn" class="btn-sm" title="Aumentar letra del resumen"><i class="fa-solid fa-plus"></i></button>
+                </div>
+                <button id="copySummaryBtn" class="btn-icon" title="Copiar al portapapeles" disabled>
+                  <i class="fa-regular fa-copy"></i>
+                </button>
+                <button id="downloadMdBtn" class="btn-icon" title="Descargar como Markdown" disabled>
+                  <i class="fa-solid fa-file-arrow-down"></i>
+                </button>
+                <button id="toggleExpandSummaryBtn" class="btn-sm btn-highlight" title="Maximizar / Restaurar Resumen">
+                  <i class="fa-solid fa-expand" id="summaryExpandIcon"></i> <span id="summaryExpandText">Maximizar</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="summary-body" id="summaryOutput">
+              <div class="empty-state">
+                <div class="ai-avatar">
+                  <i class="fa-solid fa-robot"></i>
+                </div>
+                <h4>El Agente de IA está listo</h4>
+                <p>Carga un archivo PDF y presiona "Generar Resumen" para obtener un análisis detallado al instante.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: CONFLICT RESOLVER & DISPUTE SOLVER (NUEVO) -->
+        <div class="tab-content" id="tabConflict">
+          <div class="conflict-container">
+            <!-- Conflict Tools Selector Bar -->
+            <div class="conflict-toolbar">
+              <button class="conflict-subtab-btn active" data-subtab="subtabFlags">
+                <i class="fa-solid fa-triangle-exclamation"></i> Detector de Riesgos & Trampas
+              </button>
+              <button class="conflict-subtab-btn" data-subtab="subtabDraft">
+                <i class="fa-solid fa-envelope-open-text"></i> Borrador de Carta / Reclamo
+              </button>
+              <button class="conflict-subtab-btn" data-subtab="subtabStrategy">
+                <i class="fa-solid fa-handshake"></i> Estrategia & Tus Derechos
+              </button>
+            </div>
+
+            <!-- Subtab 1: Red Flags & Risk Detector -->
+            <div class="subtab-content active" id="subtabFlags">
+              <div class="risk-summary-card">
+                <div class="risk-badge-box">
+                  <span class="risk-score-badge risk-medium" id="riskOverallBadge">Evaluando...</span>
+                  <p id="riskSummaryText">Sube un documento o contrato para detectar penalizaciones, cobros ocultos y riesgos.</p>
+                </div>
+              </div>
+
+              <div class="flags-list" id="redFlagsContainer">
+                <div class="empty-state">
+                  <i class="fa-solid fa-shield-halved" style="font-size: 2rem; color: var(--text-dim);"></i>
+                  <p>No hay riesgos analizados aún. Carga un archivo para comenzar la auditoría de cláusulas.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Subtab 2: Formal Email / Letter Draft Generator -->
+            <div class="subtab-content" id="subtabDraft">
+              <div class="draft-config-bar">
+                <label><i class="fa-solid fa-bullhorn"></i> Tipo de Respuesta:</label>
+                <select id="draftToneSelect" class="form-select">
+                  <option value="claim">✉️ Carta Formal de Reclamación / Disputa</option>
+                  <option value="negotiate">🤝 Propuesta de Negociación Flexibilizada</option>
+                  <option value="clarify">❓ Solicitud de Aclaración sobre Cláusulas</option>
+                  <option value="terminate">⛔ Solicitud de Rescisión / Cancelación</option>
+                </select>
+                <button id="generateDraftBtn" class="btn btn-primary" disabled>
+                  <i class="fa-solid fa-pen-nib"></i> Redactar Borrador
+                </button>
+              </div>
+
+              <div class="output-card" style="margin-top: 0.8rem;">
+                <div class="output-header">
+                  <h3>Borrador de Correo / Comunicación Oficial</h3>
+                  <button id="copyDraftBtn" class="btn-icon" title="Copiar borrador" disabled>
+                    <i class="fa-regular fa-copy"></i>
+                  </button>
+                </div>
+                <div class="summary-body" id="draftOutput">
+                  <div class="empty-state">
+                    <i class="fa-solid fa-paper-plane" style="font-size: 2rem; color: var(--text-dim);"></i>
+                    <p>Selecciona un tipo de respuesta y presiona "Redactar Borrador" para generar un texto listo para copiar y enviar.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Subtab 3: Rights & Defense Strategy -->
+            <div class="subtab-content" id="subtabStrategy">
+              <div class="strategy-grid">
+                <div class="strategy-card pro-card">
+                  <h3><i class="fa-solid fa-circle-check" style="color: var(--success);"></i> Puntos a Tu Favor (Argumentos)</h3>
+                  <ul class="strategy-list" id="proRightsList">
+                    <li class="placeholder-text">Carga un documento para extraer tus argumentos de defensa.</li>
+                  </ul>
+                </div>
+
+                <div class="strategy-card con-card">
+                  <h3><i class="fa-solid fa-circle-xmark" style="color: var(--danger);"></i> Tus Obligaciones & Vulnerabilidades</h3>
+                  <ul class="strategy-list" id="conRisksList">
+                    <li class="placeholder-text">Carga un documento para ver los puntos vulnerables.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: INTERACTIVE DOCUMENT CHAT AGENT -->
+        <div class="tab-content" id="tabChat">
+          <div class="chat-container">
+            <div class="chat-messages" id="chatMessages">
+              <div class="chat-bubble agent-bubble">
+                <div class="chat-avatar"><i class="fa-solid fa-robot"></i></div>
+                <div class="chat-content">
+                  <p>¡Hola! Soy tu <strong>Agente de Asistencia PDF & Resolución de Problemas</strong>. Pregúntame sobre cualquier cláusula, fecha límite, multa o cómo resolver una disputa basada en el archivo.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="chat-suggested" id="chatSuggestions">
+              <span>Preguntas frecuentes:</span>
+              <button class="suggest-chip">¿Qué pasa si quiero cancelar antes de tiempo?</button>
+              <button class="suggest-chip">¿Hay penalizaciones o multas económicas?</button>
+              <button class="suggest-chip">¿Cuáles son las fechas límite más importantes?</button>
+            </div>
+
+            <form class="chat-input-form" id="chatForm">
+              <input type="text" id="chatInput" placeholder="Pregunta sobre cláusulas, derechos o cómo resolver un problema..." autocomplete="off" disabled>
+              <button type="submit" id="sendChatBtn" class="btn btn-primary" disabled>
+                <i class="fa-solid fa-paper-plane"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- TAB 4: INTERACTIVE AGENDA & TASKS (NUEVO) -->
+        <div class="tab-content" id="tabTasks">
+          <div class="tasks-container">
+            <div class="tasks-header">
+              <h3><i class="fa-solid fa-list-check"></i> Checklist de Compromisos & Fechas Extraídas</h3>
+              <span class="badge" id="taskCountBadge">0 Tareas</span>
+            </div>
+
+            <div class="task-checklist" id="taskChecklistContainer">
+              <div class="empty-state">
+                <i class="fa-solid fa-calendar-xmark" style="font-size: 2rem; color: var(--text-dim);"></i>
+                <p>Carga un archivo para extraer de forma automática todas las tareas, entregables y plazos.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal for API Key configuration -->
+  <div class="modal-overlay hidden" id="apiModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-key"></i> Configurar API Key de Google Gemini</h3>
+        <button id="closeApiModal" class="btn-icon"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <p>Para usar el modelo Gemini en vivo con documentos personalizados grandes, puedes ingresar tu API Key de Gemini a continuación. Si no cuentas con una, el Agente usará el <strong>Motor IA de Demostración Local</strong> integrado.</p>
+        <div class="form-group">
+          <label for="geminiApiKey">Gemini API Key:</label>
+          <input type="password" id="geminiApiKey" placeholder="AIzaSy..." class="form-input">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="saveApiKeyBtn" class="btn btn-primary">Guardar Preferencias</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
